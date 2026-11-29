@@ -10,11 +10,15 @@
     <div id="hud">
         <span>Убито багов: <strong id="score">0</strong></span>
     </div>
+
+    <!-- Import Map: все библиотеки грузятся с одного CDN и используют один Three.js -->
     <script type="importmap">
     {
         "imports": {
             "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+            "@pixiv/three-vrm": "https://esm.sh/@pixiv/three-vrm@3.1.1?external=three",
+            "@three-ws/retarget": "https://esm.sh/@three-ws/retarget@0.1.2?external=three"
         }
     }
     </script>
