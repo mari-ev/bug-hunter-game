@@ -1,11 +1,11 @@
 /* =====================================================================
    1. ИНИЦИАЛИЗАЦИЯ И НАСТРОЙКА THREE.JS
    ===================================================================== */
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { RectAreaLightUniformsLib } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils } from 'https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.1/lib/three-vrm.module.min.js';
-import { canonicalizeGLBBones, retargetClipToObject, parseClipJSON } from 'https://cdn.jsdelivr.net/npm/@three-ws/retarget@0.1.2/+esm';
+import * as THREE from 'three';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { canonicalizeGLBBones, retargetClipToObject, parseClipJSON } from '@three-ws/retarget';
 
 
 RectAreaLightUniformsLib.init();
