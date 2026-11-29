@@ -4,7 +4,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { RectAreaLightUniformsLib } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin } from 'https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.1/lib/three-vrm.module.min.js';
+import { VRMLoaderPlugin, VRMUtils } from 'https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.1/lib/three-vrm.module.min.js';
 import { canonicalizeGLBBones, retargetClipToObject, parseClipJSON } from 'https://cdn.jsdelivr.net/npm/@three-ws/retarget@0.1.2/+esm';
 
 
@@ -1121,61 +1121,85 @@ for (let i = 0; i < 2; i++) {
 /* =====================================================================
    8. ПЕРСОНАЖ
    ===================================================================== */
+
 // ==========================================
-// ==========================================
-// ЗАГРУЗКА 3D-ПЕРСОНАЖА ИЗ VRM
+// ЗАГРУЗКА 3D-ПЕРСОНАЖА ИЗ VRM (с канонизацией костей)
 // ==========================================
 let player = new THREE.Group(); 
 player.position.set(5, 0, 4); 
 scene.add(player);
 
-let mixer; // Нам понадобится это для анимаций
-let actionIdle; // Стоять на месте
-let actionWalk; // Идти
+let mixer;
+let actionWalk;
+let vrmInstance = null; // сохраняем ссылку на VRM для доступа к humanoid
 
-const loader = new GLTFLoader();
-loader.register((parser) => new VRMLoaderPlugin(parser));
+// Загрузка через fetch + canonicalizeGLBBones + parseAsync
+(async () => {
+    try {
+        // 1. Загружаем файл как ArrayBuffer
+        const response = await fetch('bug_hunter.vrm');
+        if (!response.ok) throw new Error(`VRM fetch failed: ${response.status}`);
+        const raw = await response.arrayBuffer();
 
-loader.load('bug_hunter.vrm', (gltf) => {
-    const vrm = gltf.userData.vrm; 
-    const vrmModel = vrm.scene; 
+        // 2. Канонизация костей (переименование в единый формат)
+        const { buffer } = canonicalizeGLBBones(raw);
 
-    vrmModel.castShadow = true;
-    vrmModel.receiveShadow = true;
-    
-    // ПОВОРАЧИВАЕМ ЛИЦОМ К НАМ (на 180 градусов)
-    vrmModel.rotation.y = 0; 
+        // 3. Парсим уже канонизированный GLB через GLTFLoader
+        const loader = new GLTFLoader();
+        loader.register((parser) => new VRMLoaderPlugin(parser));
+        const gltf = await loader.parseAsync(buffer, '');
 
-    scene.remove(player);
-    player = vrmModel;
-    player.position.set(5, 0, 4);
-    scene.add(player);
-    
-    // --- ЗАГРУЗКА АНИМАЦИИ ХОДЬБЫ ---
-    // 1. Загружаем JSON с анимацией ходьбы с сервера three.ws
-    fetch('https://three.ws/animations/clips/walk.json')
-        .then(response => response.json())
-        .then(clipJSON => {
-            // 2. Превращаем JSON в объект анимации, понятный Three.js
-            const clip = parseClipJSON(clipJSON, 'walk');
-            
-            // 3. Применяем анимацию к нашему VRM-персонажу (магия ретаргетинга)
-            const result = retargetClipToObject(clip, player);
-            
-            if (result.clip) {
-                // 4. Если всё успешно, создаем микшер и запускаем анимацию
-                mixer = new THREE.AnimationMixer(player);
-                actionWalk = mixer.clipAction(result.clip);
-                // Пока не включаем, будем включать по нажатию кнопки
-                console.log("Анимация ходьбы успешно загружена и применена!");
-            } else {
-                console.error("Не удалось применить анимацию. Покрытие костей:", result.coverage);
-            }
-        })
-        .catch(err => console.error("Ошибка загрузки анимации:", err));
-    
-    console.log("Персонаж VRM успешно загружен!");
-});
+        // 4. Достаём VRM
+        const vrm = gltf.userData.vrm;
+        if (!vrm) throw new Error('VRM не найден в gltf.userData');
+        vrmInstance = vrm;
+
+        // 5. Нормализуем ориентацию VRM0 (смотрит в -Z → разворачиваем в +Z)
+        VRMUtils.rotateVRM0(vrm);
+
+        const vrmModel = vrm.scene;
+        vrmModel.castShadow = true;
+        vrmModel.receiveShadow = true;
+        vrmModel.rotation.y = 0; // если после rotateVRM0 всё ещё не туда — попробуйте Math.PI
+
+        // 6. Заменяем placeholder на реальную модель
+        scene.remove(player);
+        player = vrmModel;
+        player.position.set(5, 0, 4);
+        scene.add(player);
+
+        console.log('VRM загружен и канонизирован.');
+
+        // 7. Загружаем клип ходьбы и ретаргетим
+        const clipResp = await fetch('https://three.ws/animations/clips/walk.json');
+        if (!clipResp.ok) throw new Error(`Clip fetch failed: ${clipResp.status}`);
+        const clipJSON = await clipResp.json();
+        const clip = parseClipJSON(clipJSON, 'walk');
+
+        // 8. Ретаргет на канонизированный скелет
+        const result = retargetClipToObject(clip, player);
+
+        // 9. Диагностика — смотрим в консоль!
+        console.log('Retarget coverage:', result.coverage);
+        console.log('Matched bones:', result.matched, '/', result.total);
+        console.log('Dropped bones:', result.dropped);
+
+        if (result.clip) {
+            mixer = new THREE.AnimationMixer(player);
+            actionWalk = mixer.clipAction(result.clip);
+            console.log('Анимация ходьбы применена. Coverage:', result.coverage);
+        } else {
+            console.error(
+                'Ретаргет не удался: coverage', result.coverage,
+                'ниже порога 0.5. Dropped:', result.dropped
+            );
+        }
+
+    } catch (err) {
+        console.error('Ошибка загрузки персонажа/анимации:', err);
+    }
+})();
+
 /* =====================================================================
    9. УПРАВЛЕНИЕ (Мышь, Тач, Клавиатура)
    ===================================================================== */
