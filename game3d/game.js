@@ -1562,65 +1562,66 @@ function animate() {
         player.rotation.y += diff * 0.2;
     }
 
-    // Процедурная ходьба: попеременные руки, колени назад, покачивание
+        // Спокойная процедурная ходьба (walk)
     if (vrmBones) {
-        if (isMoving) walkPhase += 0.15;
+        if (isMoving) walkPhase += 0.14;
         const swing = isMoving ? Math.sin(walkPhase) : 0;
-        const armDown = 1.35;
 
-        const axisZ = new THREE.Vector3(0, 0, 1);
+        const armDown = 1.35;          // опускаем руки из T-позы
+        const legSwing = swing * 0.26; // амплитуда бедра ~15°
+        const armSwing = swing * 0.32; // амплитуда рук ~18°
+
+        const axisX = new THREE.Vector3(1, 0, 0);
         const axisY = new THREE.Vector3(0, 1, 0);
+        const axisZ = new THREE.Vector3(0, 0, 1);
 
-        // Плечи: ОДИНАКОВЫЙ знак swing, чтобы руки шли попеременно
+        // --- РУКИ ---
+        // Сначала опускаем (Z), затем качаем вперёд/назад в плоскости персонажа (X)
         if (vrmBones.leftUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.45);
-            vrmBones.leftUpperArm.quaternion.copy(qLower).multiply(qSwing);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, armSwing);
+            vrmBones.leftUpperArm.quaternion.copy(qSwing).multiply(qLower);
         }
         if (vrmBones.rightUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.45);
-            vrmBones.rightUpperArm.quaternion.copy(qLower).multiply(qSwing);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, -armSwing);
+            vrmBones.rightUpperArm.quaternion.copy(qSwing).multiply(qLower);
         }
 
-        // Локти: лёгкий изгиб вперёд (знаки уже верные)
-        const elbowBase = 0.25;
+        // Локти: лёгкий изгиб вперёд, знаки для нормализованных костей VRM
+        const elbowBase = 0.22;
         if (vrmBones.leftLowerArm) {
-            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(
-                axisY,
-                -(elbowBase + Math.max(0, -swing) * 0.35)
-            );
+            const bend = elbowBase + Math.max(0, -armSwing) * 0.25;
+            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(axisY, bend);
         }
         if (vrmBones.rightLowerArm) {
-            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(
-                axisY,
-                (elbowBase + Math.max(0, swing) * 0.35)
-            );
+            const bend = elbowBase + Math.max(0, armSwing) * 0.25;
+            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(axisY, -bend);
         }
 
-        // Бёдра: попеременно вперёд/назад
+        // --- НОГИ ---
+        // Бёдра: попеременно вперёд (-X) / назад (+X)
         if (vrmBones.leftUpperLeg) {
-            vrmBones.leftUpperLeg.rotation.x = swing * 0.65;
+            vrmBones.leftUpperLeg.rotation.x = -legSwing;
         }
         if (vrmBones.rightUpperLeg) {
-            vrmBones.rightUpperLeg.rotation.x = -swing * 0.65;
+            vrmBones.rightUpperLeg.rotation.x = legSwing;
         }
 
-        // Колени: ОТРИЦАТЕЛЬНЫЙ rotation.x — сгибаются назад
+        // Колени: сгибаются назад (+X) только когда нога уходит назад (отталкивание)
         if (vrmBones.leftLowerLeg) {
-            vrmBones.leftLowerLeg.rotation.x = -(0.1 + Math.max(0, -swing) * 0.85);
+            vrmBones.leftLowerLeg.rotation.x = 0.1 + Math.max(0, -swing) * 0.32;
         }
         if (vrmBones.rightLowerLeg) {
-            vrmBones.rightLowerLeg.rotation.x = -(0.1 + Math.max(0, swing) * 0.85);
+            vrmBones.rightLowerLeg.rotation.x = 0.1 + Math.max(0, swing) * 0.32;
         }
 
-        // Лёгкий подскок корпуса при ходьбе
-        const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.04 : 0;
+        // Лёгкое покачивание корпуса
+        const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
         player.position.y += (bob - player.position.y) * 0.25;
     } else {
         player.position.y += (0 - player.position.y) * 0.25;
     }
-
     lastPlayerX = player.position.x;
     lastPlayerZ = player.position.z;
 
