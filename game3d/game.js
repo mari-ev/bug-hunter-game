@@ -2,12 +2,9 @@
    1. ИНИЦИАЛИЗАЦИЯ И НАСТРОЙКА THREE.JS
    ===================================================================== */
 import * as THREE from 'three';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
-
-RectAreaLightUniformsLib.init();
 
 // --- Детерминированный рандом: ?seed=123 ---
 const urlParams = new URLSearchParams(window.location.search);
@@ -48,7 +45,7 @@ let cameraHeight = 4.5;
 // Рендерер (отрисовка графики)
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 document.body.appendChild(renderer.domElement);
 
 
@@ -101,6 +98,15 @@ const boardMaterial = new THREE.MeshStandardMaterial({ color: 0xcccccc, emissive
 const walls = [];       // Массив стен (для коллизий)
 const doors = [];       // Массив дверей (для анимации открытия)
 const allLamps = [];    // Массив всех ламп (для умного включения света)
+
+const lampLightPool = [];
+for (let i = 0; i < 6; i++) {
+    const poolLight = new THREE.PointLight(0xaaccff, 0, 18);
+    poolLight.castShadow = false;
+    scene.add(poolLight);
+    lampLightPool.push(poolLight);
+}
+
 const activeBugs = [];
 let bugsKilled = 0;
 
@@ -203,14 +209,10 @@ function createSlidingDoor(x, z, width, height, depth, rotY = 0) {
 // Длинная офисная лампа
 function createLamp(x, z) {
     const tube = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.2), lampMaterial);
-    tube.position.set(x, 2.9, z); scene.add(tube);
-    
-    const light = new THREE.PointLight(0xaaccff, 0, 15); 
-    light.position.set(x, 2.7, z); light.castShadow = false; 
-    scene.add(light);
-    
-    // Добавляем в глобальный массив (intensity = 0, включится только рядом с игроком)
-    allLamps.push({ light: light, tube: tube, x: x, z: z, baseIntensity: 3 });
+    tube.position.set(x, 2.9, z);
+    scene.add(tube);
+
+    allLamps.push({ x, z, tube, baseIntensity: 3, color: 0xaaccff });
 }
 
 // Лофтовая подвесная лампа
@@ -225,12 +227,8 @@ function createLoftLamp(x, z) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), lampMaterial);
     bulb.position.set(x, 2.35, z); group.add(bulb);
     
-    const light = new THREE.PointLight(0xffccaa, 0, 12); 
-    light.position.set(x, 2.3, z); light.castShadow = false; 
-    group.add(light);
-    
     scene.add(group);
-    allLamps.push({ light: light, tube: shade, x: x, z: z, baseIntensity: 2.5 });
+    allLamps.push({ x, z, tube: shade, baseIntensity: 2.5, color: 0xffccaa });
 }
 
 // Квадратная LED панель (в коридоре)
@@ -238,11 +236,7 @@ function createCeilingPanel(x, z) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 1.2), lampMaterial);
     panel.position.set(x, 2.95, z); scene.add(panel);
     
-    const light = new THREE.PointLight(0xeeeeff, 0, 12); 
-    light.position.set(x, 2.8, z); light.castShadow = false; 
-    scene.add(light);
-    
-    allLamps.push({ light: light, tube: panel, x: x, z: z, baseIntensity: 2.5 });
+    allLamps.push({ x, z, tube: panel, baseIntensity: 2.5, color: 0xeeeeff });
 }
 
 // Маркерная доска (со своим светом)
@@ -268,10 +262,6 @@ function createLaptop(x, z, rotY = 0) {
     screenBack.position.set(0, 1.18, 0.13); screenBack.rotation.x = 0.3; group.add(screenBack);
     const display = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.21), laptopScreenMaterial);
     display.position.set(0, 1.18, 0.11); display.rotation.x = 0.3; group.add(display);
-    
-    // Красный свет от экрана
-    const screenLight = new THREE.RectAreaLight(0xff0000, 2, 0.36, 0.21); 
-    screenLight.position.set(0, 1.18, 0.1); screenLight.rotation.x = 0.3; group.add(screenLight);
     
     group.position.set(x, 0, z); group.rotation.y = rotY; scene.add(group);
 }
@@ -763,8 +753,6 @@ function createBugPixel(x, y, z, baseColor) {
     const material = new THREE.MeshStandardMaterial({ color: baseColor, emissive: baseColor, emissiveIntensity: 2.0 }); 
     const pixel = new THREE.Mesh(geometry, material);
     pixel.position.set(x, y, z);
-    const light = new THREE.PointLight(baseColor, 0.5, 1);
-    pixel.add(light);
     scene.add(pixel);
     return pixel;
 }
@@ -785,10 +773,6 @@ function createBugSpill(x, y, z, baseColor, rotY = 0) {
     group.position.set(x, y, z);
     group.rotation.y = rotY; 
     
-    const light = new THREE.PointLight(baseColor, 1.5, 2);
-    light.position.set(0.1, 0, 0); 
-    group.add(light);
-    
     scene.add(group);
     return group;
 }
@@ -802,8 +786,6 @@ function createBugError(x, y, z, baseColor) {
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
     group.position.set(x, y, z);
-    const light = new THREE.PointLight(baseColor, 2, 3);
-    group.add(light);
     scene.add(group);
     return { group, ring }; 
 }
@@ -830,8 +812,6 @@ function createBugCaffeine(x, y, z, baseColor) {
     pupil.position.set(0, 0, 0.23);
     group.add(pupil);
     group.position.set(x, y, z);
-    const light = new THREE.PointLight(baseColor, 1.5, 2);
-    group.add(light);
     scene.add(group);
     return group;
 }
@@ -1445,31 +1425,33 @@ function updateCamera() {
 ===================================================================== */
 let time = 0;
 function updateLamps() {
-    time += 0.05; 
-    const lightRadius = 18; // Радиус, в котором включается свет
+    time += 0.05;
+    const lightRadius = 18;
 
-    allLamps.forEach(l => {
-        // Считаем расстояние от игрока до лампы
-        const dist = Math.sqrt((player.position.x - l.x) ** 2 + (player.position.z - l.z) ** 2);
+    const sorted = allLamps
+        .map(l => ({ l, dist: Math.hypot(player.position.x - l.x, player.position.z - l.z) }))
+        .sort((a, b) => a.dist - b.dist);
 
-        if (dist < lightRadius) {
-            // Игрок близко — включаем свет и анимацию мерцания
-            l.light.intensity = l.baseIntensity;
-            l.tube.visible = true;
+    sorted.forEach(({ l, dist }) => {
+        l.tube.visible = dist < lightRadius;
+    });
 
-            // Мерцание
-            const noise = Math.sin(time * 0.05 + l.x) * Math.cos(time * 0.1 + l.z);
-            if (noise > 0.3) {
-                l.light.intensity = l.baseIntensity + 1; 
-            } else if (noise < -0.3) {
-                l.light.intensity = 0.5; 
-            }
-            
-        } else {
-            // Игрок далеко — выключаем свет (экономия ресурсов)
-            l.light.intensity = 0;
-            l.tube.visible = false; // Выключаем видимость абажура
+    lampLightPool.forEach((poolLight, i) => {
+        const item = sorted[i];
+        if (!item || item.dist >= lightRadius) {
+            poolLight.intensity = 0;
+            return;
         }
+        const l = item.l;
+        poolLight.position.set(l.x, 2.6, l.z);
+        poolLight.color.setHex(l.color || 0xaaccff);
+
+        let intensity = l.baseIntensity;
+        const noise = Math.sin(time * 0.05 + l.x) * Math.cos(time * 0.1 + l.z);
+        if (noise > 0.3) intensity = l.baseIntensity + 1;
+        else if (noise < -0.3) intensity = 0.5;
+
+        poolLight.intensity = intensity;
     });
 }
 
