@@ -1206,7 +1206,7 @@ let vrmBones = null;
 let walkPhase = 0;
 let lastPlayerX = player.position.x;
 let lastPlayerZ = player.position.z;
-const MODEL_FORWARD_OFFSET = 0; // если персонаж пойдёт спиной вперёд — поставь Math.PI
+const MODEL_FORWARD_OFFSET = Math.PI;
 
 // Загрузка через fetch + canonicalizeGLBBones + parseAsync
 (async () => {
