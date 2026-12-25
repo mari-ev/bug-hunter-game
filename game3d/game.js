@@ -10,6 +10,32 @@ import { canonicalizeGLBBones, retargetClipToObject, parseClipJSON } from '@thre
 
 RectAreaLightUniformsLib.init();
 
+// --- Детерминированный рандом: ?seed=123 ---
+const urlParams = new URLSearchParams(window.location.search);
+const seedParam = urlParams.get('seed');
+let rngState = seedParam !== null ? (Number(seedParam) >>> 0) : (Date.now() >>> 0);
+
+function rand() {
+    let t = (rngState += 0x6D2B79F5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// --- Проверка входа и данные пользователя ---
+const currentUsername = localStorage.getItem('username');
+if (!currentUsername) {
+    window.location.replace('../login.html');
+}
+const currentRole = localStorage.getItem('role') || 'guest';
+const roleLabels = { tester: 'Тестировщик', guest: 'Гость' };
+
+// --- Константы игры ---
+const TOTAL_BUGS = 23;
+let resultSaved = false;
+let bugIdSeq = 0;
+const nextBugId = () => ++bugIdSeq;
+
 // Сцена (тёмный фон)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050505);
@@ -26,18 +52,6 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
-const counterDiv = document.createElement('div');
-counterDiv.id = 'bug-counter';
-counterDiv.style.position = 'absolute';
-counterDiv.style.top = '20px';
-counterDiv.style.left = '20px';
-counterDiv.style.color = '#00ff00';
-counterDiv.style.fontSize = '24px';
-counterDiv.style.fontFamily = 'monospace';
-counterDiv.style.fontWeight = 'bold';
-counterDiv.style.textShadow = '2px 2px 4px #000000';
-counterDiv.innerText = 'Убито багов: 0';
-document.body.appendChild(counterDiv);
 
 // Базовый рассеянный свет (чтобы тьма была не абсолютной)
 const ambientLight = new THREE.AmbientLight(0x333333, 1.5); 
@@ -90,6 +104,78 @@ const doors = [];       // Массив дверей (для анимации о
 const allLamps = [];    // Массив всех ламп (для умного включения света)
 const activeBugs = [];
 let bugsKilled = 0;
+
+function updateScoreUI() {
+    const scoreEl = document.getElementById('score');
+    const totalEl = document.getElementById('total-bugs');
+    const leftEl = document.getElementById('bugs-left');
+    if (scoreEl) scoreEl.textContent = String(bugsKilled);
+    if (totalEl) totalEl.textContent = String(TOTAL_BUGS);
+    if (leftEl) leftEl.textContent = `Осталось: ${activeBugs.length}`;
+}
+
+function saveResultToLeaderboard() {
+    const name = currentUsername || 'Гость';
+    const role = currentRole;
+    let results = [];
+    try {
+        results = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+        if (!Array.isArray(results)) results = [];
+    } catch (e) {
+        results = [];
+    }
+    results.push({
+        name,
+        role,
+        score: bugsKilled,
+        date: new Date().toISOString()
+    });
+    localStorage.setItem('leaderboard', JSON.stringify(results));
+}
+
+function showResultModal() {
+    const modal = document.getElementById('result-modal');
+    const resultScore = document.getElementById('result-score');
+    const saveStatus = document.getElementById('result-save-status');
+    if (resultScore) resultScore.textContent = String(bugsKilled);
+    if (saveStatus) saveStatus.textContent = 'Результат сохранён в рейтинге.';
+    if (modal) modal.classList.remove('hidden');
+}
+
+function checkVictory() {
+    if (activeBugs.length === 0 && !resultSaved) {
+        resultSaved = true;
+        saveResultToLeaderboard();
+        updateScoreUI();
+        showResultModal();
+    }
+}
+
+function restartGame() {
+    window.location.reload();
+}
+
+function goHome() {
+    window.location.href = '../index.html';
+}
+
+function initUI() {
+    const userEl = document.getElementById('hud-user');
+    if (userEl && currentUsername) {
+        userEl.textContent = `${currentUsername} (${roleLabels[currentRole] || currentRole})`;
+    }
+    updateScoreUI();
+
+    const restartBtn = document.getElementById('restart-btn');
+    const homeBtn = document.getElementById('home-btn');
+    const playAgainBtn = document.getElementById('play-again-btn');
+    const resultHomeBtn = document.getElementById('result-home-btn');
+
+    if (restartBtn) restartBtn.addEventListener('click', restartGame);
+    if (homeBtn) homeBtn.addEventListener('click', goHome);
+    if (playAgainBtn) playAgainBtn.addEventListener('click', restartGame);
+    if (resultHomeBtn) resultHomeBtn.addEventListener('click', goHome);
+}
 
 /* =====================================================================
    4. ФУНКЦИИ: СТЕНЫ И ДВЕРИ
@@ -1059,18 +1145,18 @@ const roomsForBugs = [
 ];
 
 for (let i = 0; i < 10; i++) {
-    const room = roomsForBugs[Math.floor(Math.random() * roomsForBugs.length)];
+    const room = roomsForBugs[Math.floor(rand() * roomsForBugs.length)];
     
     // Сдвигаем к краю комнаты (от 2 до 4 метров от центра)
-    const offset = (Math.random() > 0.5 ? 1 : -1) * (2 + Math.random() * 2);
-    const isX = Math.random() > 0.5; // Двигаем либо по X, либо по Z
+    const offset = (rand() > 0.5 ? 1 : -1) * (2 + rand() * 2);
+    const isX = rand() > 0.5; // Двигаем либо по X, либо по Z
     
-    const x = isX ? room.x + offset : room.x + (Math.random() - 0.5) * 2;
-    const z = isX ? room.z + (Math.random() - 0.5) * 2 : room.z + offset;
+    const x = isX ? room.x + offset : room.x + (rand() - 0.5) * 2;
+    const z = isX ? room.z + (rand() - 0.5) * 2 : room.z + offset;
     
     // Y = 0.2, чтобы ползали по полу
     const bug = createBugPixel(x, 0.2, z, 0x00ff00);
-    activeBugs.push({ type: 'pixel', mesh: bug, baseX: x, baseZ: z });
+    activeBugs.push({ id: nextBugId(), type: 'pixel', mesh: bug, baseX: x, baseZ: z });
 }
 
 // 8 Желтых (на стенах, как жвачка)
@@ -1083,39 +1169,46 @@ const wallPositions = [
     {x: 59, z: 24, rotY: Math.PI / 2}, {x: 65, z: 24, rotY: -Math.PI / 2}
 ];
 
-const shuffledWalls = [...wallPositions].sort(() => Math.random() - 0.5);
+const shuffledWalls = [...wallPositions].sort(() => rand() - 0.5);
 
 for (let i = 0; i < 8; i++) {
     const wall = shuffledWalls[i % shuffledWalls.length];
     
     // Высота от 1.5 до 2.5 метров (могут висеть над дверьми или под потолком)
-    const y = 1.5 + Math.random() * 1.0; 
+    const y = 1.5 + rand() * 1.0; 
     let x = wall.x;
     let z = wall.z;
     
     if (wall.rotY === Math.PI / 2 || wall.rotY === -Math.PI / 2) {
-        z += (Math.random() - 0.5) * 4; 
+        z += (rand() - 0.5) * 4; 
     } else {
-        x += (Math.random() - 0.5) * 4; 
+        x += (rand() - 0.5) * 4; 
     }
 
     if (wall.rotY === Math.PI / 2) x += 0.1;
     else if (wall.rotY === -Math.PI / 2) x -= 0.1;
 
     const bug = createBugSpill(x, y, z, 0xffff00, wall.rotY);
-    activeBugs.push({ type: 'spill', mesh: bug, baseX: x, baseZ: z });
+    activeBugs.push({ id: nextBugId(), type: 'spill', mesh: bug, baseX: x, baseZ: z });
 }
 
 // 3 Красных (телепорт по всей карте)
 for (let i = 0; i < 3; i++) {
     const bugData = createBugError(32.5, 2.0, 32.5, 0xff0000);
-    activeBugs.push({ type: 'error', mesh: bugData.group, ring: bugData.ring, baseX: 32.5, baseZ: 32.5 });
+    activeBugs.push({
+        id: nextBugId(),
+        type: 'error',
+        mesh: bugData.group,
+        ring: bugData.ring,
+        baseX: 32.5,
+        baseZ: 32.5
+    });
 }
 
 // 2 Синих (летают сквозь стены)
 for (let i = 0; i < 2; i++) {
     const bug = createBugCaffeine(10, 1.5, 10, 0x00ffff);
-    activeBugs.push({ type: 'caffeine', mesh: bug, baseX: 10, baseZ: 10 });
+    activeBugs.push({ id: nextBugId(), type: 'caffeine', mesh: bug, baseX: 10, baseZ: 10 });
 }
 
 /* =====================================================================
@@ -1296,9 +1389,9 @@ renderer.domElement.addEventListener('click', (e) => {
             activeBugs.splice(activeBugs.indexOf(bugToKill), 1);
             
             bugsKilled++;
-            const counterEl = document.getElementById('bug-counter');
-            if (counterEl) counterEl.innerText = `Убито багов: ${bugsKilled}`;
-            console.log("Баг убит! Всего:", bugsKilled);
+            updateScoreUI();
+            checkVictory();
+            console.log('Баг убит! Всего:', bugsKilled);
             
             return; // Выходим, чтобы персонаж не пошел в точку клика
         }
@@ -1352,9 +1445,6 @@ function updatePlayer() {
     }
     if (canMoveTo(newX, player.position.z)) player.position.x = newX;
     if (canMoveTo(player.position.x, newZ)) player.position.z = newZ;
-    // Поворачиваем 3D-модель в сторону движения или камеры
-    const angle = Math.atan2(camera.position.x - player.position.x, camera.position.z - player.position.z);
-    player.rotation.y = angle;
 }
 
 function updateCamera() {
@@ -1476,10 +1566,10 @@ function animate() {
             // Красные: Телепорт реже (шанс 0.001 вместо 0.005)
             bug.ring.rotation.z += 0.02;
             b.rotation.y += 0.01;
-            if (Math.random() < 0.001) { 
-                b.position.x = 5 + Math.random() * 55;
-                b.position.z = 5 + Math.random() * 55;
-                b.position.y = 1.0 + Math.random() * 2.0;
+            if (rand() < 0.001) { 
+                b.position.x = 5 + rand() * 55;
+                b.position.z = 5 + rand() * 55;
+                b.position.y = 1.0 + rand() * 2.0;
             }
         }
         else if (bug.type === 'caffeine') {
@@ -1490,14 +1580,46 @@ function animate() {
             b.position.z = 32.5 + Math.cos(bugTime * 0.15 + bug.baseZ) * 25;
             b.position.y = 1.5 + Math.sin(bugTime * 0.5) * 1.5;
             // Дрожание тоже замедлили
-            b.position.x += (Math.random() - 0.5) * 0.05;
-            b.position.z += (Math.random() - 0.5) * 0.05;
+            b.position.x += (rand() - 0.5) * 0.05;
+            b.position.z += (rand() - 0.5) * 0.05;
         }
     });
     
     renderer.render(scene, camera);
 }
 animate();
+
+initUI();
+
+// Тестовый API для автотестов (не влияет на геймплей)
+window.__BUG_HUNTER__ = {
+    getState() {
+        const bugs = activeBugs.map((b, idx) => {
+            const pos = new THREE.Vector3();
+            b.mesh.getWorldPosition(pos);
+            const projected = pos.clone().project(camera);
+            const onScreen = projected.z >= -1 && projected.z <= 1 &&
+                projected.x >= -1 && projected.x <= 1 &&
+                projected.y >= -1 && projected.y <= 1;
+            return {
+                id: b.id ?? idx,
+                type: b.type,
+                onScreen,
+                screenX: Math.round((projected.x + 1) / 2 * window.innerWidth),
+                screenY: Math.round((1 - projected.y) / 2 * window.innerHeight)
+            };
+        });
+
+        return {
+            bugsKilled,
+            totalBugs: TOTAL_BUGS,
+            bugsLeft: activeBugs.length,
+            isVictory: activeBugs.length === 0,
+            resultSaved,
+            bugs
+        };
+    }
+};
 
 // Обработка изменения размера окна (для iPad и ПК)
 window.addEventListener('resize', () => {
