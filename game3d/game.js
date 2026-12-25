@@ -1239,6 +1239,8 @@ const MODEL_FORWARD_OFFSET = Math.PI;
         vrmBones = {
             leftUpperArm: h.getNormalizedBoneNode('leftUpperArm'),
             rightUpperArm: h.getNormalizedBoneNode('rightUpperArm'),
+            leftLowerArm: h.getNormalizedBoneNode('leftLowerArm'),
+            rightLowerArm: h.getNormalizedBoneNode('rightLowerArm'),
             leftUpperLeg: h.getNormalizedBoneNode('leftUpperLeg'),
             rightUpperLeg: h.getNormalizedBoneNode('rightUpperLeg'),
             leftLowerLeg: h.getNormalizedBoneNode('leftLowerLeg'),
@@ -1396,8 +1398,28 @@ renderer.domElement.addEventListener('click', (e) => {
 /* =====================================================================
    10. ИГРОВАЯ ЛОГИКА (Коллизии, Двери, Движение)
    ===================================================================== */
+// Внешние границы здания: X 3..65, Z 0..27
+const MAP_BOUNDS = {
+    minX: 0,
+    maxX: 65,
+    minZ: 0,
+    maxZ: 65
+};
+
 function canMoveTo(x, z) {
     const radius = 0.5;
+
+    // Не даём выйти за пределы пола 65×65
+    if (
+        x < MAP_BOUNDS.minX + radius ||
+        x > MAP_BOUNDS.maxX - radius ||
+        z < MAP_BOUNDS.minZ + radius ||
+        z > MAP_BOUNDS.maxZ - radius
+    ) {
+        return false;
+    }
+
+    // Коллизии со стенами и мебелью
     for (const wall of walls) {
         if (Math.abs(x - wall.x) < wall.width / 2 + radius && Math.abs(z - wall.z) < wall.depth / 2 + radius) return false;
     }
@@ -1541,14 +1563,16 @@ function animate() {
     }
 
     // Процедурная ходьба без внешнего клипа
+    // Процедурная ходьба: локти, колени, лёгкое покачивание
     if (vrmBones) {
         if (isMoving) walkPhase += 0.15;
         const swing = isMoving ? Math.sin(walkPhase) : 0;
-        const armDown = 1.25; // опускаем руки из T-позы
+        const armDown = 1.25;
 
         const axisZ = new THREE.Vector3(0, 0, 1);
         const axisY = new THREE.Vector3(0, 1, 0);
 
+        // Плечи (знаки уже проверены — руки внизу)
         if (vrmBones.leftUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
             const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.5);
@@ -1559,18 +1583,43 @@ function animate() {
             const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, -swing * 0.5);
             vrmBones.rightUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
+
+        // Локти — лёгкий постоянный изгиб + движение в такт шагам
+        const elbowBase = 0.35;
+        if (vrmBones.leftLowerArm) {
+            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(
+                axisY,
+                -(elbowBase + Math.max(0, swing) * 0.3)
+            );
+        }
+        if (vrmBones.rightLowerArm) {
+            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(
+                axisY,
+                (elbowBase + Math.max(0, -swing) * 0.3)
+            );
+        }
+
+        // Бёдра
         if (vrmBones.leftUpperLeg) {
-            vrmBones.leftUpperLeg.rotation.x = swing * 0.7;
+            vrmBones.leftUpperLeg.rotation.x = swing * 0.65;
         }
         if (vrmBones.rightUpperLeg) {
-            vrmBones.rightUpperLeg.rotation.x = -swing * 0.7;
+            vrmBones.rightUpperLeg.rotation.x = -swing * 0.65;
         }
+
+        // Колени — заметно сгибаются назад
         if (vrmBones.leftLowerLeg) {
-            vrmBones.leftLowerLeg.rotation.x = Math.max(0, -swing) * 0.6;
+            vrmBones.leftLowerLeg.rotation.x = 0.15 + Math.max(0, -swing) * 0.9;
         }
         if (vrmBones.rightLowerLeg) {
-            vrmBones.rightLowerLeg.rotation.x = Math.max(0, swing) * 0.6;
+            vrmBones.rightLowerLeg.rotation.x = 0.15 + Math.max(0, swing) * 0.9;
         }
+
+        // Лёгкий подскок корпуса при ходьбе
+        const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.04 : 0;
+        player.position.y += (bob - player.position.y) * 0.25;
+    } else {
+        player.position.y += (0 - player.position.y) * 0.25;
     }
 
     lastPlayerX = player.position.x;
