@@ -10,21 +10,30 @@
     <div class="container">
         <h1>🐛 BUG HUNTER</h1>
 
-        <div id="error" class="error"></div>
+        <div id="error" class="error" data-testid="error-msg"></div>
 
-        <label for="username">Ваше имя</label>
-        <input type="text" id="username" placeholder="Введите имя" maxlength="20">
+        <form id="login-form" data-testid="login-form" novalidate>
+            <label for="username">Ваше имя</label>
+            <input
+                type="text"
+                id="username"
+                placeholder="Введите имя"
+                maxlength="20"
+                autocomplete="username"
+                data-testid="username-input"
+            >
 
-        <label for="role">Кто вы?</label>
-        <select id="role">
-            <option value="tester">Тестировщик</option>
-            <option value="guest">Гость</option>
-        </select>
+            <label for="role">Кто вы?</label>
+            <select id="role" data-testid="role-select">
+                <option value="tester">Тестировщик</option>
+                <option value="guest">Гость</option>
+            </select>
 
-        <div class="buttons">
-            <button onclick="login()" class="btn-primary">Войти</button>
-            <button onclick="clearForm()" class="btn-secondary">Очистить</button>
-        </div>
+            <div class="buttons">
+                <button type="submit" class="btn-primary" data-testid="login-btn">Войти</button>
+                <button type="button" id="clear-btn" class="btn-secondary" data-testid="clear-btn">Очистить</button>
+            </div>
+        </form>
     </div>
 
     <script src="js/auth.js"></script>
