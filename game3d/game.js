@@ -1562,44 +1562,43 @@ function animate() {
         player.rotation.y += diff * 0.2;
     }
 
-    // Процедурная ходьба без внешнего клипа
-    // Процедурная ходьба: локти, колени, лёгкое покачивание
+    // Процедурная ходьба: попеременные руки, колени назад, покачивание
     if (vrmBones) {
         if (isMoving) walkPhase += 0.15;
         const swing = isMoving ? Math.sin(walkPhase) : 0;
-        const armDown = 1.25;
+        const armDown = 1.35;
 
         const axisZ = new THREE.Vector3(0, 0, 1);
         const axisY = new THREE.Vector3(0, 1, 0);
 
-        // Плечи (знаки уже проверены — руки внизу)
+        // Плечи: ОДИНАКОВЫЙ знак swing, чтобы руки шли попеременно
         if (vrmBones.leftUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.5);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.45);
             vrmBones.leftUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
         if (vrmBones.rightUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, -swing * 0.5);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.45);
             vrmBones.rightUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
 
-        // Локти — лёгкий постоянный изгиб + движение в такт шагам
-        const elbowBase = 0.35;
+        // Локти: лёгкий изгиб вперёд (знаки уже верные)
+        const elbowBase = 0.25;
         if (vrmBones.leftLowerArm) {
             vrmBones.leftLowerArm.quaternion.setFromAxisAngle(
                 axisY,
-                -(elbowBase + Math.max(0, swing) * 0.3)
+                -(elbowBase + Math.max(0, -swing) * 0.35)
             );
         }
         if (vrmBones.rightLowerArm) {
             vrmBones.rightLowerArm.quaternion.setFromAxisAngle(
                 axisY,
-                (elbowBase + Math.max(0, -swing) * 0.3)
+                (elbowBase + Math.max(0, swing) * 0.35)
             );
         }
 
-        // Бёдра
+        // Бёдра: попеременно вперёд/назад
         if (vrmBones.leftUpperLeg) {
             vrmBones.leftUpperLeg.rotation.x = swing * 0.65;
         }
@@ -1607,12 +1606,12 @@ function animate() {
             vrmBones.rightUpperLeg.rotation.x = -swing * 0.65;
         }
 
-        // Колени — заметно сгибаются назад
+        // Колени: ОТРИЦАТЕЛЬНЫЙ rotation.x — сгибаются назад
         if (vrmBones.leftLowerLeg) {
-            vrmBones.leftLowerLeg.rotation.x = 0.15 + Math.max(0, -swing) * 0.9;
+            vrmBones.leftLowerLeg.rotation.x = -(0.1 + Math.max(0, -swing) * 0.85);
         }
         if (vrmBones.rightLowerLeg) {
-            vrmBones.rightLowerLeg.rotation.x = 0.15 + Math.max(0, swing) * 0.9;
+            vrmBones.rightLowerLeg.rotation.x = -(0.1 + Math.max(0, swing) * 0.85);
         }
 
         // Лёгкий подскок корпуса при ходьбе
