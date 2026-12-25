@@ -1258,8 +1258,17 @@ const MODEL_FORWARD_OFFSET = 0; // если персонаж пойдёт спи
    9. УПРАВЛЕНИЕ (Мышь, Тач, Клавиатура)
    ===================================================================== */
 const keys = {};
-document.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
-document.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+document.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    keys[e.key.toLowerCase()] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+});
+document.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    keys[e.key.toLowerCase()] = false;
+});
 
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
@@ -1394,20 +1403,37 @@ function updateDoors() {
 const speed = 0.1;
 
 function updatePlayer() {
-    let newX = player.position.x; let newZ = player.position.z; let moved = false;
-    if (keys['w'] || keys['arrowup']) { newZ -= speed; moved = true; }
-    if (keys['s'] || keys['arrowdown']) { newZ += speed; moved = true; }
-    if (keys['a'] || keys['arrowleft']) { newX -= speed; moved = true; }
-    if (keys['d'] || keys['arrowright']) { newX += speed; moved = true; }
-    if (!moved && hasTarget) {
-        const dx = targetPosition.x - player.position.x; const dz = targetPosition.z - player.position.z;
+    let newX = player.position.x;
+    let newZ = player.position.z;
+    let moved = false;
+
+    const up = keys['KeyW'] || keys['ArrowUp'] || keys['w'] || keys['ц'];
+    const down = keys['KeyS'] || keys['ArrowDown'] || keys['s'] || keys['ы'];
+    const left = keys['KeyA'] || keys['ArrowLeft'] || keys['a'] || keys['ф'];
+    const right = keys['KeyD'] || keys['ArrowRight'] || keys['d'] || keys['в'];
+
+    if (up) { newZ -= speed; moved = true; }
+    if (down) { newZ += speed; moved = true; }
+    if (left) { newX -= speed; moved = true; }
+    if (right) { newX += speed; moved = true; }
+
+    if (moved) {
+        hasTarget = false;
+    } else if (hasTarget) {
+        const dx = targetPosition.x - player.position.x;
+        const dz = targetPosition.z - player.position.z;
         const dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist > 0.1) { newX += (dx / dist) * speed; newZ += (dz / dist) * speed; } else { hasTarget = false; }
+        if (dist > 0.1) {
+            newX += (dx / dist) * speed;
+            newZ += (dz / dist) * speed;
+        } else {
+            hasTarget = false;
+        }
     }
+
     if (canMoveTo(newX, player.position.z)) player.position.x = newX;
     if (canMoveTo(player.position.x, newZ)) player.position.z = newZ;
 }
-
 function updateCamera() {
     if (!player) return;
 
