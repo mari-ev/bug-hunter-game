@@ -1289,6 +1289,17 @@ let wasDragging = false; // Флаг, чтобы отличить клик от 
 // --- 1. ПК: Вращение камеры правой кнопкой мыши ---
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault()); // Отключаем меню ПКМ
 
+// --- ЗУМ КОЛЕСИКОМ МЫШИ ---
+const MIN_CAMERA_DISTANCE = 4;
+const MAX_CAMERA_DISTANCE = 18;
+
+renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    // deltaY > 0 — колесо от себя (отдаляем), < 0 — на себя (приближаем)
+    cameraDistance += e.deltaY * 0.01;
+    cameraDistance = Math.max(MIN_CAMERA_DISTANCE, Math.min(MAX_CAMERA_DISTANCE, cameraDistance));
+}, { passive: false });
+
 renderer.domElement.addEventListener('mousedown', (e) => {
     if (e.button === 2) { // Правая кнопка мыши
         isDragging = true; 
@@ -1635,6 +1646,7 @@ window.__BUG_HUNTER__ = {
             bugsLeft: activeBugs.length,
             isVictory: activeBugs.length === 0,
             resultSaved,
+            cameraDistance,
             bugs
         };
     }
