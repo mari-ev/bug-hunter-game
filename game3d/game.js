@@ -1593,11 +1593,11 @@ function animate() {
         const elbowBase = 0.22;
         if (vrmBones.leftLowerArm) {
             const bend = elbowBase + Math.max(0, -swing) * 0.22;
-            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(axisY, -bend);
+            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(axisY, bend);
         }
         if (vrmBones.rightLowerArm) {
             const bend = elbowBase + Math.max(0, swing) * 0.22;
-            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(axisY, bend);
+            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(axisY, -bend);
         }
 
         // --- НОГИ ---
@@ -1612,10 +1612,10 @@ function animate() {
         // Колено: сгибается только НАЗАД (+Z) => отрицательный X
         // Максимум сгиба при переносе ноги вперёд (pass > 0 для левой, -pass > 0 для правой)
         if (vrmBones.leftLowerLeg) {
-            vrmBones.leftLowerLeg.rotation.x = -(0.06 + Math.max(0, pass) * 0.55);
+            vrmBones.leftLowerLeg.rotation.x = 0.06 + Math.max(0, pass) * 0.55;
         }
         if (vrmBones.rightLowerLeg) {
-            vrmBones.rightLowerLeg.rotation.x = -(0.06 + Math.max(0, -pass) * 0.55);
+            vrmBones.rightLowerLeg.rotation.x = 0.06 + Math.max(0, -pass) * 0.55;
         }
 
         // Лёгкое покачивание корпуса при шаге
