@@ -7,11 +7,30 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div id="hud">
-        <span>Убито багов: <strong id="score">0</strong></span>
+    <div id="hud" data-testid="hud">
+        <div class="hud-left">
+            <span>Убито багов: <strong id="score" data-testid="score">0</strong> / <span id="total-bugs" data-testid="total-bugs">23</span></span>
+            <span class="hud-muted" id="bugs-left" data-testid="bugs-left">Осталось: 23</span>
+        </div>
+        <div class="hud-right">
+            <span class="hud-user" id="hud-user" data-testid="game-user"></span>
+            <button type="button" id="restart-btn" class="hud-btn" data-testid="restart-btn">Заново</button>
+            <button type="button" id="home-btn" class="hud-btn" data-testid="home-btn">На главную</button>
+        </div>
     </div>
 
-    <!-- Import Map: все библиотеки грузятся с одного CDN и используют один Three.js -->
+    <div id="result-modal" class="modal hidden" data-testid="result-modal" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h2>Все баги пойманы! 🐛</h2>
+            <p>Вы убили <strong id="result-score" data-testid="result-score">0</strong> багов.</p>
+            <p class="modal-muted" id="result-save-status" data-testid="result-save-status"></p>
+            <div class="modal-buttons">
+                <button type="button" id="play-again-btn" class="btn-primary" data-testid="play-again-btn">Играть снова</button>
+                <button type="button" id="result-home-btn" class="btn-secondary" data-testid="result-home-btn">На главную</button>
+            </div>
+        </div>
+    </div>
+
     <script type="importmap">
     {
         "imports": {
