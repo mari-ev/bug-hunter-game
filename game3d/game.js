@@ -1463,9 +1463,8 @@ function animate() {
     updatePlayer();
     updateDoors();
     updateCamera();
-    updateLamps(); 
-    
-    
+    updateLamps();
+
     // Фактическое перемещение за кадр — по нему и поворот, и анимация
     const moveDx = player.position.x - lastPlayerX;
     const moveDz = player.position.z - lastPlayerZ;
@@ -1489,12 +1488,12 @@ function animate() {
         const axisY = new THREE.Vector3(0, 1, 0);
 
         if (vrmBones.leftUpperArm) {
-            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
+            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
             const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.5);
             vrmBones.leftUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
         if (vrmBones.rightUpperArm) {
-            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
+            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
             const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, -swing * 0.5);
             vrmBones.rightUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
@@ -1519,51 +1518,41 @@ function animate() {
     if (vrmInstance) {
         vrmInstance.update(0.016);
     }
-    
-    
+
     // --- АНИМАЦИЯ И ПОВЕДЕНИЕ ВСЕХ БАГОВ ---
-    // Замедлили время в 2 раза (было 0.002, стало 0.001)
     const bugTime = performance.now() * 0.001;
 
     activeBugs.forEach(bug => {
         const b = bug.mesh;
 
         if (bug.type === 'pixel') {
-            // Зеленые: Ползают медленно (амплитуда 0.5 вместо 1.5) и глючат
-            b.rotation.x += 0.02; 
+            b.rotation.x += 0.02;
             b.rotation.y += 0.02;
             b.scale.setScalar(1 + Math.sin(bugTime * 10) * 0.2);
-            b.position.z = bug.baseZ + Math.sin(bugTime * 1.5) * 0.5; 
-        } 
-        else if (bug.type === 'spill') {
-            // Желтые: Медленно пульсируют на стене
-            const scaleX = 0.2 + Math.sin(bugTime * 2) * 0.05; 
-            const scaleYZ = 1 + Math.sin(bugTime * 2) * 0.1;   
+            b.position.z = bug.baseZ + Math.sin(bugTime * 1.5) * 0.5;
+        } else if (bug.type === 'spill') {
+            const scaleX = 0.2 + Math.sin(bugTime * 2) * 0.05;
+            const scaleYZ = 1 + Math.sin(bugTime * 2) * 0.1;
             b.scale.set(scaleX, scaleYZ, scaleYZ);
-        }
-        else if (bug.type === 'error') {
-            // Красные: Телепорт реже (шанс 0.001 вместо 0.005)
+        } else if (bug.type === 'error') {
             bug.ring.rotation.z += 0.02;
             b.rotation.y += 0.01;
-            if (rand() < 0.001) { 
+            if (rand() < 0.001) {
                 b.position.x = 5 + rand() * 55;
                 b.position.z = 5 + rand() * 55;
                 b.position.y = 1.0 + rand() * 2.0;
             }
-        }
-        else if (bug.type === 'caffeine') {
-            // Синие: Летают медленнее (скорость 0.2 вместо 0.5)
+        } else if (bug.type === 'caffeine') {
             b.rotation.y += 0.01;
             b.rotation.x += 0.005;
             b.position.x = 32.5 + Math.sin(bugTime * 0.2 + bug.baseX) * 25;
             b.position.z = 32.5 + Math.cos(bugTime * 0.15 + bug.baseZ) * 25;
             b.position.y = 1.5 + Math.sin(bugTime * 0.5) * 1.5;
-            // Дрожание тоже замедлили
             b.position.x += (rand() - 0.5) * 0.05;
             b.position.z += (rand() - 0.5) * 0.05;
         }
     });
-    
+
     renderer.render(scene, camera);
 }
 animate();
