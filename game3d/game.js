@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { canonicalizeGLBBones, retargetClipToObject, parseClipJSON } from '@three-ws/retarget';
 
 
 RectAreaLightUniformsLib.init();
@@ -1218,78 +1217,60 @@ for (let i = 0; i < 2; i++) {
 // ==========================================
 // ЗАГРУЗКА 3D-ПЕРСОНАЖА ИЗ VRM (с канонизацией костей)
 // ==========================================
-let player = new THREE.Group(); 
-player.position.set(5, 0, 4); 
+let player = new THREE.Group();
+player.position.set(5, 0, 4);
 scene.add(player);
 
-let mixer;
-let actionWalk;
-let vrmInstance = null; // сохраняем ссылку на VRM для доступа к humanoid
+let vrmInstance = null;
+let vrmBones = null;
+let walkPhase = 0;
+let lastPlayerX = player.position.x;
+let lastPlayerZ = player.position.z;
+const MODEL_FORWARD_OFFSET = 0; // если персонаж пойдёт спиной вперёд — поставь Math.PI
 
 // Загрузка через fetch + canonicalizeGLBBones + parseAsync
 (async () => {
     try {
-        // 1. Загружаем файл как ArrayBuffer
         const response = await fetch('bug_hunter.vrm');
         if (!response.ok) throw new Error(`VRM fetch failed: ${response.status}`);
         const raw = await response.arrayBuffer();
 
-        // 2. Канонизация костей (переименование в единый формат)
-        const { buffer } = canonicalizeGLBBones(raw);
-
-        // 3. Парсим уже канонизированный GLB через GLTFLoader
         const loader = new GLTFLoader();
         loader.register((parser) => new VRMLoaderPlugin(parser));
-        const gltf = await loader.parseAsync(buffer, '');
+        const gltf = await loader.parseAsync(raw, '');
 
-        // 4. Достаём VRM
         const vrm = gltf.userData.vrm;
         if (!vrm) throw new Error('VRM не найден в gltf.userData');
         vrmInstance = vrm;
 
-        // 5. Нормализуем ориентацию VRM0 (смотрит в -Z → разворачиваем в +Z)
         VRMUtils.rotateVRM0(vrm);
 
         const vrmModel = vrm.scene;
         vrmModel.castShadow = true;
         vrmModel.receiveShadow = true;
-        vrmModel.rotation.y = 0; // если после rotateVRM0 всё ещё не туда — попробуйте Math.PI
 
-        // 6. Заменяем placeholder на реальную модель
         scene.remove(player);
         player = vrmModel;
         player.position.set(5, 0, 4);
         scene.add(player);
 
-        console.log('VRM загружен и канонизирован.');
+        // Кости для процедурной анимации
+        const h = vrm.humanoid;
+        vrmBones = {
+            leftUpperArm: h.getNormalizedBoneNode('leftUpperArm'),
+            rightUpperArm: h.getNormalizedBoneNode('rightUpperArm'),
+            leftUpperLeg: h.getNormalizedBoneNode('leftUpperLeg'),
+            rightUpperLeg: h.getNormalizedBoneNode('rightUpperLeg'),
+            leftLowerLeg: h.getNormalizedBoneNode('leftLowerLeg'),
+            rightLowerLeg: h.getNormalizedBoneNode('rightLowerLeg')
+        };
 
-        // 7. Загружаем клип ходьбы и ретаргетим
-        const clipResp = await fetch('https://three.ws/animations/clips/walk.json');
-        if (!clipResp.ok) throw new Error(`Clip fetch failed: ${clipResp.status}`);
-        const clipJSON = await clipResp.json();
-        const clip = parseClipJSON(clipJSON, 'walk');
+        lastPlayerX = player.position.x;
+        lastPlayerZ = player.position.z;
 
-        // 8. Ретаргет на канонизированный скелет
-        const result = retargetClipToObject(clip, player);
-
-        // 9. Диагностика — смотрим в консоль!
-        console.log('Retarget coverage:', result.coverage);
-        console.log('Matched bones:', result.matched, '/', result.total);
-        console.log('Dropped bones:', result.dropped);
-
-        if (result.clip) {
-            mixer = new THREE.AnimationMixer(player);
-            actionWalk = mixer.clipAction(result.clip);
-            console.log('Анимация ходьбы применена. Coverage:', result.coverage);
-        } else {
-            console.error(
-                'Ретаргет не удался: coverage', result.coverage,
-                'ниже порога 0.5. Dropped:', result.dropped
-            );
-        }
-
+        console.log('VRM загружен. Процедурная анимация готова.');
     } catch (err) {
-        console.error('Ошибка загрузки персонажа/анимации:', err);
+        console.error('Ошибка загрузки персонажа:', err);
     }
 })();
 
@@ -1503,42 +1484,58 @@ function animate() {
     updateLamps(); 
     
     
-    // Обновляем анимации (если они есть)
-    if (mixer) {
-        mixer.update(0.016); 
+    // Фактическое перемещение за кадр — по нему и поворот, и анимация
+    const moveDx = player.position.x - lastPlayerX;
+    const moveDz = player.position.z - lastPlayerZ;
+    const moveDist = Math.hypot(moveDx, moveDz);
+    const isMoving = moveDist > 0.0001;
+
+    if (isMoving) {
+        const targetAngle = Math.atan2(moveDx, moveDz) + MODEL_FORWARD_OFFSET;
+        let diff = targetAngle - player.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // кратчайший путь
+        player.rotation.y += diff * 0.2;
     }
 
-    // Проверяем, движется ли игрок
-    const isMoving = keys['w'] || keys['s'] || keys['a'] || keys['d'] || hasTarget;
+    // Процедурная ходьба без внешнего клипа
+    if (vrmBones) {
+        if (isMoving) walkPhase += 0.15;
+        const swing = isMoving ? Math.sin(walkPhase) : 0;
+        const armDown = 1.25; // опускаем руки из T-позы
 
-    if (player) {
-        // 1. Поворачиваем персонажа в сторону движения
-        if (isMoving) {
-            let targetAngle = player.rotation.y;
-            
-            if (hasTarget) {
-                targetAngle = Math.atan2(targetPosition.x - player.position.x, targetPosition.z - player.position.z);
-            } else {
-                if (keys['w']) targetAngle = Math.PI; 
-                if (keys['s']) targetAngle = 0;      
-                if (keys['a']) targetAngle = Math.PI / 2; 
-                if (keys['d']) targetAngle = -Math.PI / 2; 
-            }
-            
-            // Плавный поворот
-            player.rotation.y = THREE.MathUtils.lerp(player.rotation.y, targetAngle, 0.15);
-        }
+        const axisZ = new THREE.Vector3(0, 0, 1);
+        const axisY = new THREE.Vector3(0, 1, 0);
 
-        // 2. Включаем или выключаем анимацию ходьбы
-        if (actionWalk) {
-            if (isMoving) {
-                if (!actionWalk.isRunning()) {
-                    actionWalk.reset().play();
-                }
-            } else {
-                actionWalk.stop();
-            }
+        if (vrmBones.leftUpperArm) {
+            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, swing * 0.5);
+            vrmBones.leftUpperArm.quaternion.copy(qLower).multiply(qSwing);
         }
+        if (vrmBones.rightUpperArm) {
+            const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisY, -swing * 0.5);
+            vrmBones.rightUpperArm.quaternion.copy(qLower).multiply(qSwing);
+        }
+        if (vrmBones.leftUpperLeg) {
+            vrmBones.leftUpperLeg.rotation.x = swing * 0.7;
+        }
+        if (vrmBones.rightUpperLeg) {
+            vrmBones.rightUpperLeg.rotation.x = -swing * 0.7;
+        }
+        if (vrmBones.leftLowerLeg) {
+            vrmBones.leftLowerLeg.rotation.x = Math.max(0, -swing) * 0.6;
+        }
+        if (vrmBones.rightLowerLeg) {
+            vrmBones.rightLowerLeg.rotation.x = Math.max(0, swing) * 0.6;
+        }
+    }
+
+    lastPlayerX = player.position.x;
+    lastPlayerZ = player.position.z;
+
+    // Обновляем VRM (spring bones и т.п.)
+    if (vrmInstance) {
+        vrmInstance.update(0.016);
     }
     
     
