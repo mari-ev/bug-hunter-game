@@ -1,46 +1,86 @@
-function login() {
-    const username = document.getElementById('username').value.trim();
-    const role = document.getElementById('role').value;
+const STORAGE_KEYS = ['username', 'role', 'loginTime'];
+
+function showError(message) {
     const errorDiv = document.getElementById('error');
+    if (errorDiv) errorDiv.textContent = message;
+}
 
-    // Проверка: имя не пустое
+function clearError() {
+    showError('');
+}
+
+function login() {
+    const usernameInput = document.getElementById('username');
+    const roleSelect = document.getElementById('role');
+
+    if (!usernameInput || !roleSelect) return;
+
+    const username = usernameInput.value.trim();
+    const role = roleSelect.value;
+
     if (username === '') {
-        errorDiv.textContent = '⚠️ Введите имя';
+        showError('⚠️ Введите имя');
         return;
     }
 
-    // Проверка: имя не слишком короткое
     if (username.length < 2) {
-        errorDiv.textContent = '⚠️ Имя слишком короткое';
+        showError('⚠️ Имя слишком короткое');
         return;
     }
 
-    // Сохраняем данные в localStorage
     localStorage.setItem('username', username);
     localStorage.setItem('role', role);
     localStorage.setItem('loginTime', new Date().toISOString());
 
-    // Убираем ошибку
-    errorDiv.textContent = '';
-
-    // Показываем приветствие
-    alert(`Добро пожаловать, ${username}! Роль: ${role}`);
-
-    // window.location.href = 'index.html'; // раскомментируем, когда создадим главную
+    clearError();
+    window.location.href = 'index.html';
 }
 
 function clearForm() {
-    // Очищаем поле имени
-    document.getElementById('username').value = '';
+    const usernameInput = document.getElementById('username');
+    const roleSelect = document.getElementById('role');
 
-    // Сбрасываем выбор роли на "Тестировщик"
-    document.getElementById('role').value = 'tester';
+    if (usernameInput) usernameInput.value = '';
+    if (roleSelect) roleSelect.value = 'tester';
 
-    // Очищаем ошибку
-    document.getElementById('error').textContent = '';
-
-    // Очищаем localStorage (чтобы данные не подставлялись при следующем входе)
-    localStorage.removeItem('username');
-    localStorage.removeItem('role');
-    localStorage.removeItem('loginTime');
+    clearError();
+    STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
 }
+
+function logout() {
+    STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+    window.location.href = 'login.html';
+}
+
+function getCurrentUser() {
+    const username = localStorage.getItem('username');
+    const role = localStorage.getItem('role');
+    const loginTime = localStorage.getItem('loginTime');
+
+    if (!username) return null;
+
+    return { username, role, loginTime };
+}
+
+function requireAuth() {
+    if (!getCurrentUser()) {
+        window.location.replace('login.html');
+        return false;
+    }
+    return true;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const loginForm = document.getElementById('login-form');
+    if (loginForm) {
+        loginForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            login();
+        });
+    }
+
+    const clearBtn = document.getElementById('clear-btn');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', clearForm);
+    }
+});
