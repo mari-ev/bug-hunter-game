@@ -1258,17 +1258,24 @@ const MODEL_FORWARD_OFFSET = 0; // если персонаж пойдёт спи
    9. УПРАВЛЕНИЕ (Мышь, Тач, Клавиатура)
    ===================================================================== */
 const keys = {};
+
+function setKey(e, isDown) {
+    keys[e.code] = isDown;
+    keys[e.key.toLowerCase()] = isDown;
+
+    const ruMap = { 'ц': 'KeyW', 'ф': 'KeyA', 'ы': 'KeyS', 'в': 'KeyD' };
+    const lower = e.key.toLowerCase();
+    if (ruMap[lower]) keys[ruMap[lower]] = isDown;
+}
+
 document.addEventListener('keydown', (e) => {
-    keys[e.code] = true;
-    keys[e.key.toLowerCase()] = true;
+    setKey(e, true);
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
     }
 });
-document.addEventListener('keyup', (e) => {
-    keys[e.code] = false;
-    keys[e.key.toLowerCase()] = false;
-});
+
+document.addEventListener('keyup', (e) => setKey(e, false));
 
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
@@ -1407,18 +1414,35 @@ function updatePlayer() {
     let newZ = player.position.z;
     let moved = false;
 
-    const up = keys['KeyW'] || keys['ArrowUp'] || keys['w'] || keys['ц'];
-    const down = keys['KeyS'] || keys['ArrowDown'] || keys['s'] || keys['ы'];
-    const left = keys['KeyA'] || keys['ArrowLeft'] || keys['a'] || keys['ф'];
+    const up    = keys['KeyW'] || keys['ArrowUp'] || keys['w'] || keys['ц'];
+    const down  = keys['KeyS'] || keys['ArrowDown'] || keys['s'] || keys['ы'];
+    const left  = keys['KeyA'] || keys['ArrowLeft'] || keys['a'] || keys['ф'];
     const right = keys['KeyD'] || keys['ArrowRight'] || keys['d'] || keys['в'];
 
-    if (up) { newZ -= speed; moved = true; }
-    if (down) { newZ += speed; moved = true; }
-    if (left) { newX -= speed; moved = true; }
-    if (right) { newX += speed; moved = true; }
+    // "Вперёд" = от камеры вглубь экрана (зависит от cameraAngle)
+    const forwardX = -Math.sin(cameraAngle);
+    const forwardZ = -Math.cos(cameraAngle);
+
+    // "Вправо" на экране
+    const rightX = Math.cos(cameraAngle);
+    const rightZ = -Math.sin(cameraAngle);
+
+    let moveX = 0;
+    let moveZ = 0;
+
+    if (up)    { moveX += forwardX; moveZ += forwardZ; moved = true; }
+    if (down)  { moveX -= forwardX; moveZ -= forwardZ; moved = true; }
+    if (left)  { moveX -= rightX;   moveZ -= rightZ;   moved = true; }
+    if (right) { moveX += rightX;   moveZ += rightZ;   moved = true; }
 
     if (moved) {
-        hasTarget = false;
+        // Нормализация, чтобы по диагонали не было быстрее
+        const len = Math.hypot(moveX, moveZ);
+        if (len > 0) {
+            newX += (moveX / len) * speed;
+            newZ += (moveZ / len) * speed;
+        }
+        hasTarget = false; // клавиши сбрасывают движение по клику
     } else if (hasTarget) {
         const dx = targetPosition.x - player.position.x;
         const dz = targetPosition.z - player.position.z;
@@ -1434,6 +1458,7 @@ function updatePlayer() {
     if (canMoveTo(newX, player.position.z)) player.position.x = newX;
     if (canMoveTo(player.position.x, newZ)) player.position.z = newZ;
 }
+
 function updateCamera() {
     if (!player) return;
 
