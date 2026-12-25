@@ -1562,66 +1562,70 @@ function animate() {
         player.rotation.y += diff * 0.2;
     }
 
-        // Спокойная процедурная ходьба (walk)
+    // Спокойная процедурная ходьба (модель смотрит в -Z)
     if (vrmBones) {
-        if (isMoving) walkPhase += 0.14;
-        const swing = isMoving ? Math.sin(walkPhase) : 0;
+        if (isMoving) walkPhase += 0.12;
+        const swing = isMoving ? Math.sin(walkPhase) : 0; // вперёд/назад
+        const pass  = isMoving ? Math.cos(walkPhase) : 0; // фаза переноса ноги
 
-        const armDown = 1.35;          // опускаем руки из T-позы
-        const legSwing = swing * 0.26; // амплитуда бедра ~15°
-        const armSwing = swing * 0.32; // амплитуда рук ~18°
+        const armDown = 1.35;
+        const armSwing = swing * 0.32;
+        const legSwing = swing * 0.25;
 
         const axisX = new THREE.Vector3(1, 0, 0);
         const axisY = new THREE.Vector3(0, 1, 0);
         const axisZ = new THREE.Vector3(0, 0, 1);
 
-        // --- РУКИ ---
-        // Сначала опускаем (Z), затем качаем вперёд/назад в плоскости персонажа (X)
+        // --- РУКИ (противофаза одноимённым ногам) ---
+        // Сначала опускаем из T-позы (Z), затем машем вперёд/назад (X)
         if (vrmBones.leftUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, armSwing);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, -armSwing); // - = назад
             vrmBones.leftUpperArm.quaternion.copy(qSwing).multiply(qLower);
         }
         if (vrmBones.rightUpperArm) {
             const qLower = new THREE.Quaternion().setFromAxisAngle(axisZ, -armDown);
-            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, -armSwing);
+            const qSwing = new THREE.Quaternion().setFromAxisAngle(axisX, armSwing); // + = вперёд
             vrmBones.rightUpperArm.quaternion.copy(qSwing).multiply(qLower);
         }
 
-        // Локти: лёгкий изгиб вперёд, знаки для нормализованных костей VRM
+        // --- ЛОКТИ (сгиб вперёд: слева -Y, справа +Y) ---
         const elbowBase = 0.22;
         if (vrmBones.leftLowerArm) {
-            const bend = elbowBase + Math.max(0, -armSwing) * 0.25;
-            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(axisY, bend);
+            const bend = elbowBase + Math.max(0, -swing) * 0.22;
+            vrmBones.leftLowerArm.quaternion.setFromAxisAngle(axisY, -bend);
         }
         if (vrmBones.rightLowerArm) {
-            const bend = elbowBase + Math.max(0, armSwing) * 0.25;
-            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(axisY, -bend);
+            const bend = elbowBase + Math.max(0, swing) * 0.22;
+            vrmBones.rightLowerArm.quaternion.setFromAxisAngle(axisY, bend);
         }
 
         // --- НОГИ ---
-        // Бёдра: попеременно вперёд (-X) / назад (+X)
+        // Бедро: +X = вперёд (-Z), -X = назад (+Z)
         if (vrmBones.leftUpperLeg) {
-            vrmBones.leftUpperLeg.rotation.x = -legSwing;
+            vrmBones.leftUpperLeg.rotation.x = legSwing;
         }
         if (vrmBones.rightUpperLeg) {
-            vrmBones.rightUpperLeg.rotation.x = legSwing;
+            vrmBones.rightUpperLeg.rotation.x = -legSwing;
         }
 
-        // Колени: сгибаются назад (+X) только когда нога уходит назад (отталкивание)
+        // Колено: сгибается только НАЗАД (+Z) => отрицательный X
+        // Максимум сгиба при переносе ноги вперёд (pass > 0 для левой, -pass > 0 для правой)
         if (vrmBones.leftLowerLeg) {
-            vrmBones.leftLowerLeg.rotation.x = 0.1 + Math.max(0, -swing) * 0.32;
+            vrmBones.leftLowerLeg.rotation.x = -(0.06 + Math.max(0, pass) * 0.55);
         }
         if (vrmBones.rightLowerLeg) {
-            vrmBones.rightLowerLeg.rotation.x = 0.1 + Math.max(0, swing) * 0.32;
+            vrmBones.rightLowerLeg.rotation.x = -(0.06 + Math.max(0, -pass) * 0.55);
         }
 
-        // Лёгкое покачивание корпуса
-        const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
+        // Лёгкое покачивание корпуса при шаге
+        const bob = isMoving ? Math.abs(swing) * 0.025 : 0;
         player.position.y += (bob - player.position.y) * 0.25;
     } else {
         player.position.y += (0 - player.position.y) * 0.25;
     }
+
+   
     lastPlayerX = player.position.x;
     lastPlayerZ = player.position.z;
 
