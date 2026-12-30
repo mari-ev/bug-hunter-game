@@ -1118,6 +1118,34 @@ createLamp(48.5, 21);
 createLamp(46, 28);
 createLamp(48, 30);
 
+// --- СТОЛЫ В ПРАВОЙ ВЕРХНЕЙ КОМНАТЕ (X:44–50, Z:18–24) ---
+
+// Левая стена (X=44): 3 стола (спиной к перегородке X=44)
+createTable(44.5, 19, Math.PI / 2);
+createLaptop(44.5, 19, Math.PI / 2);
+createChair(45.5, 19, -Math.PI / 2);
+
+createTable(44.5, 21, Math.PI / 2);
+createLaptop(44.5, 21, Math.PI / 2);
+createChair(45.5, 21, -Math.PI / 2);
+
+createTable(44.5, 23, Math.PI / 2);
+createLaptop(44.5, 23, Math.PI / 2);
+createChair(45.5, 23, -Math.PI / 2);
+
+// Правая стена (X=50): 3 стола (спиной к внешней стене X=50)
+createTable(49.5, 19, Math.PI / 2);
+createLaptop(49.5, 19, -Math.PI / 2);
+createChair(48.5, 19, Math.PI / 2);
+
+createTable(49.5, 21, Math.PI / 2);
+createLaptop(49.5, 21, -Math.PI / 2);
+createChair(48.5, 21, Math.PI / 2);
+
+createTable(49.5, 23, Math.PI / 2);
+createLaptop(49.5, 23, -Math.PI / 2);
+createChair(48.5, 23, Math.PI / 2);
+
 
 // --- КОРИДОР (LED Панели) ---
 // 1. Прямой участок (вдоль офисов и переговорки). Ось Z=8.5.
