@@ -1071,29 +1071,30 @@ createLamp(64, 22);
 createLamp(64, 24);
 
 
-//Комната 8 составная
-
+// --- КОМНАТА 8 (составная) ---
 const room8_X1 = 34;
 const room8_X2 = 50;
 const room8_Z1 = 18;
 const room8_Z2 = 32;
 
-// Верхняя стена (Z=18) — с дверью. Дверь по центру: X=41–43
-createWall(38, 18, 8, wallThickness);   // X:34–42 (левая часть)
-createWall(46, 18, 8, wallThickness);   // X:42–50 (правая часть) — стоп, дверь 2м
-// Правильно: дверь X=41..43
-createWall(37.5, 18, 7, wallThickness);  // X:34–41
-createWall(46.5, 18, 7, wallThickness);  // X:43–50
-createSlidingDoor(42, 18, 2, 3, 0.2);    // Дверь в верхней стене
+// Верхняя стена (Z=18) — дверь 2 на X:46–48
+createWall(40, 18, 12, wallThickness);   // X:34–46 (левая часть)
+createWall(49, 18, 2, wallThickness);    // X:48–50 (правая часть)
+createSlidingDoor(47, 18, 2, 3, 0.2);    // Дверь 2 (центр X=47, ось X)
 
-// Нижняя стена (Z=32)
+// Нижняя стена (Z=32) — без дверей
 createWall(42, 32, 16, wallThickness);   // X:34–50
 
-// Левая стена (X=34)
-createWall(34, 25, wallThickness, 14);   // Z:18–32
+// Левая стена (X=34) — дверь 3 на Z:25–27
+createWall(34, 21.5, wallThickness, 7);  // Z:18–25 (верхняя часть)
+createWall(34, 29.5, wallThickness, 5);  // Z:27–32 (нижняя часть)
+createSlidingDoor(34, 26, 2, 3, 0.2, Math.PI / 2); // Дверь 3 (центр Z=26, ось Z)
 
-// Правая стена (X=50)
-createWall(50, 25, wallThickness, 14);   // Z:18–32
+// Правая стена (X=50) — дверь 1 на Z:25–27
+createWall(50, 21.5, wallThickness, 7);  // Z:18–25 (верхняя часть)
+createWall(50, 29.5, wallThickness, 5);  // Z:27–32 (нижняя часть)
+createSlidingDoor(50, 26, 2, 3, 0.2, Math.PI / 2); // Дверь 1 (центр Z=26, ось Z)
+
 
 // --- КОРИДОР (LED Панели) ---
 // 1. Прямой участок (вдоль офисов и переговорки). Ось Z=8.5.
