@@ -1070,6 +1070,31 @@ createLoftLamp(60.5, 22.5);
 createLamp(64, 22); 
 createLamp(64, 24);
 
+
+//Комната 8 составная
+
+const room8_X1 = 34;
+const room8_X2 = 50;
+const room8_Z1 = 18;
+const room8_Z2 = 32;
+
+// Верхняя стена (Z=18) — с дверью. Дверь по центру: X=41–43
+createWall(38, 18, 8, wallThickness);   // X:34–42 (левая часть)
+createWall(46, 18, 8, wallThickness);   // X:42–50 (правая часть) — стоп, дверь 2м
+// Правильно: дверь X=41..43
+createWall(37.5, 18, 7, wallThickness);  // X:34–41
+createWall(46.5, 18, 7, wallThickness);  // X:43–50
+createSlidingDoor(42, 18, 2, 3, 0.2);    // Дверь в верхней стене
+
+// Нижняя стена (Z=32)
+createWall(42, 32, 16, wallThickness);   // X:34–50
+
+// Левая стена (X=34)
+createWall(34, 25, wallThickness, 14);   // Z:18–32
+
+// Правая стена (X=50)
+createWall(50, 25, wallThickness, 14);   // Z:18–32
+
 // --- КОРИДОР (LED Панели) ---
 // 1. Прямой участок (вдоль офисов и переговорки). Ось Z=8.5.
 createCeilingPanel(8, 8.5);  // Подняли на 8.5, чтобы было по центру коридора
